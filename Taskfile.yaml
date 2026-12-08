@@ -1,0 +1,82 @@
+version: 3
+tasks:
+  default:
+    cmd: task -l
+
+  lint:
+    desc: Run basic linting with prettier & phpstan
+    deps: [install]
+    cmds:
+      - task: lint:js
+      - composer lint
+
+  lint:js:
+    dir: util
+    internal: true
+    cmd: npm run lint
+
+  test:
+    desc: Syntax-check and run the PHPUnit test suite on the PHP in use (CI runs it on every supported PHP line)
+    deps: [install:php]
+    sources:
+      - Gebruederheitz/**/*.php
+      - tests/**/*.php
+      - phpunit.xml.dist
+      - composer.lock
+      - .tool-versions
+    cmds:
+      - php --version | head -n 1
+      # phpunit only loads what the tests use, so lint every file as well;
+      # deprecations and warnings count as failures.
+      - |
+        errors=$(find Gebruederheitz tests -name '*.php' -print0 \
+          | xargs -0 -n1 php -d display_errors=stderr -d error_reporting=-1 -l 2>&1 >/dev/null) || true
+        if [ -n "$errors" ]; then
+          echo "$errors" >&2
+          exit 1
+        fi
+      - composer test
+
+  prettier:
+    desc: Make prettier process and fix all files in Gebruederheitz/ and tests/
+    dir: util
+    deps: [install]
+    cmd: npx prettier -w --config ../.prettierrc ../Gebruederheitz ../tests
+
+  release:
+    desc: Create a tagged release to publish a new version of the package
+    deps: [lint]
+    dir: util
+    cmd: npm run release
+
+  install-dependencies:
+    aliases: [install]
+    run: when_changed
+    desc: Install all project dependencies
+    deps:
+      - install:node
+      - install:php
+
+  install:node:
+    desc: Install Node.js dependencies
+    dir: util
+    sources:
+      - package.json
+      - package-lock.json
+      - ../.tool-versions
+    generates:
+      - node_modules/**/*
+    cmds:
+      - npm install
+
+  install:php:
+    desc: Install PHP dependencies
+    sources:
+      - composer.json
+      - composer.lock
+      - .tool-versions
+    generates:
+      - composer.lock
+      - vendor/**/*
+    cmds:
+      - composer install
