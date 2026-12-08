@@ -1,6 +1,5 @@
 parameters:
-  level: 5
+  level: max
   paths:
     - Gebruederheitz/
-includes:
-  - vendor/szepeviktor/phpstan-wordpress/extension.neon
+    - tests/
