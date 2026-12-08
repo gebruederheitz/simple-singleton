@@ -8,6 +8,11 @@
             "Gebruederheitz\\SimpleSingleton\\": "Gebruederheitz/SimpleSingleton/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Gebruederheitz\\SimpleSingleton\\Tests\\": "tests/"
+        }
+    },
     "authors": [
         {
             "name": "Andreas Maros",
@@ -15,13 +20,19 @@
         }
     ],
     "require": {
-        "php": ">=7.3"
+        "php": ">=8.3"
     },
     "require-dev": {
-        "phpstan/phpstan": "^1.4",
-        "szepeviktor/phpstan-wordpress": "^1.0"
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^12.5"
     },
     "scripts": {
-        "lint": "phpstan analyse -c .phpstan.neon"
+        "lint": "phpstan analyse -c .phpstan.neon",
+        "test": "phpunit"
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        }
     }
 }
