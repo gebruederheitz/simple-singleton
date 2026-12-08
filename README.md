@@ -106,11 +106,15 @@ Version 2.0 is a major release because the PHP requirement and the method
 signatures changed. What to do, in order:
 
 1. **PHP 8.3 or newer** is required (see `require.php` in
-   [`composer.json`](composer.json)). Projects on older PHP stay on 1.x:
-   Composer does this on its own, no change needed.
-2. **Add the new return types** wherever your own code declares one of the
-   methods below. PHP fails with a fatal error ("must be compatible with …")
-   when it doesn't:
+   [`composer.json`](composer.json)). Projects on older PHP can't install 2.x
+   and stay on 1.x.
+2. **Allow 2.x.** In a project, run
+   `composer require gebruederheitz/simple-singleton:^2.0`. Every library in
+   the project that requires simple-singleton has to allow `^2.0` first, or
+   Composer reports a conflict. A library changes its own constraint to `^2.0`
+   (or `^1.0 || ^2.0`, see below).
+3. **Add the new return types** wherever your own code declares one of the
+   methods below:
 
    | Method                                         | Declared in                                        |
    | ---------------------------------------------- | -------------------------------------------------- |
@@ -118,8 +122,15 @@ signatures changed. What to do, in order:
    | `protected function __clone(): void`           | `Singleton`, `SingletonAble`                       |
    | `public function __wakeup(): void`             | `Singleton`, `SingletonAble`                       |
 
-   This affects subclasses of `Singleton`, classes using `SingletonAble`, and
-   classes that implement `SingletonInterface` themselves:
+   Without them, PHP fails with a fatal error ("must be compatible with …") in:
+   - subclasses of `Singleton`,
+   - classes that implement `SingletonInterface` (for `getInstance()`),
+   - subclasses of a class that uses `SingletonAble`.
+
+   A class that uses `SingletonAble` itself and declares one of these methods
+   replaces the trait's method without any check, unless it also implements
+   `SingletonInterface`. Add the types anyway, so its subclasses stay
+   compatible.
 
    ```php
    // 1.x
@@ -153,25 +164,32 @@ signatures changed. What to do, in order:
 
    `static` is the only return type that works: `: self` or `: Settings` is
    rejected. Classes that only inherit these methods need no change.
-3. **Check for name clashes** with the new static methods `replaceInstance()`
-   and `resetInstance()` (see above). A class that already declares a method
-   with one of these names must make it compatible with the new signature
-   (`replaceInstance(object $instance): void`, `resetInstance(): void`) or
-   rename it.
+4. **Check for name clashes** with what 2.0 adds: the static methods
+   `replaceInstance()` and `resetInstance()` (see above) and, in classes using
+   `SingletonAble`, the property `$instances`.
+   - A subclass declaring `replaceInstance()` or `resetInstance()` must match
+     `replaceInstance(object $instance): void` / `resetInstance(): void`, or
+     rename the method. A class that uses the trait and declares one of them
+     itself overrides the trait's method silently, so tests calling it get its
+     behaviour instead of the trait's.
+   - A class that uses `SingletonAble` and declares its own
+     `private static $instances = [];` fatals, because the trait's property
+     is now typed (`private static array $instances`). Remove it or rename it.
 
-Nothing else changes: `Singleton` now uses the `SingletonAble` trait, so both
-flavours behave identically, but `getInstance()` still returns one instance
-per class and the constructor is still `protected`.
+Otherwise behaviour is unchanged: `Singleton` now uses the `SingletonAble`
+trait, so both flavours behave identically, `getInstance()` still returns one
+instance per class and the constructor is still `protected`.
 
 #### Supporting 1.x and 2.x
 
-A library that doesn't call `replaceInstance()` / `resetInstance()` outside its
-tests can require `"gebruederheitz/simple-singleton": "^1.0 || ^2.0"`. The
-return types from step 2 are valid against both majors (the 1.x declarations
+A library can require `"gebruederheitz/simple-singleton": "^1.0 || ^2.0"` if
+it doesn't call `replaceInstance()` / `resetInstance()` at runtime. Its tests
+may call them, but then run against 2.x only, e.g. in a separate CI job. The
+return types from step 3 are valid against both majors (the 1.x declarations
 have none, and a child class may add them), so add them and keep the wide
-constraint. Without them, 2.x fatals. Adding `: static` needs PHP 8.0 or
-newer, so a library that still supports PHP 7 can't do this and has to stay
-on `^1.0`.
+constraint. A library that declares one of these methods without the types
+fatals on 2.x. Adding `: static` needs PHP 8.0 or newer, so a library that
+still supports PHP 7 can't do this and has to stay on `^1.0`.
 
 ## Development
 
